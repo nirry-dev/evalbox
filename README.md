@@ -20,6 +20,14 @@ Pure Python 3.9+ standard library — zero runtime dependencies.
   mutants, and fails closed if the reference baseline fails or kill rate falls
   below `0.90` (90%).
 
+## Install
+
+```sh
+pip install nirrylabs-evalbox
+```
+
+Imports as `evalbox` and installs the `evalbox` CLI.
+
 ## CLI
 
 ```sh

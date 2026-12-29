@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import fnmatch
+import ntpath
 import os
 import pathlib
 import shutil
@@ -167,7 +168,7 @@ def validate_safe_rel_path(root: pathlib.Path, rel_path: str) -> pathlib.Path:
         raise HygieneError(f"absolute or home-relative path rejected: '{rel_path}'")
 
     # Block Windows drive prefixes such as "C:" or "C:/foo".
-    drive, _ = os.path.splitdrive(rel_path)
+    drive, _ = ntpath.splitdrive(rel_path)
     if drive:
         raise HygieneError(f"drive-qualified path rejected: '{rel_path}'")
 

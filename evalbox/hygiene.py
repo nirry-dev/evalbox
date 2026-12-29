@@ -76,11 +76,26 @@ def _force_remove_readonly(func: Any, path: str, exc_info: Any) -> None:
         raise
 
 
-def _remove_entry_nofollow(path: pathlib.Path) -> None:
-    """Remove a file, symlink, or directory tree without following symlinks."""
+def _remove_reparse_entry(path: pathlib.Path) -> None:
+    """Remove a symlink or Windows directory junction without following it."""
     st = os.lstat(path)
-    if stat.S_ISLNK(st.st_mode):
-        os.unlink(path)
+    if stat.S_ISDIR(st.st_mode):
+        try:
+            os.rmdir(path)
+        except OSError:
+            os.unlink(path)
+    else:
+        try:
+            os.unlink(path)
+        except OSError:
+            os.rmdir(path)
+
+
+def _remove_entry_nofollow(path: pathlib.Path) -> None:
+    """Remove a file, symlink, junction, or directory tree without following symlinks."""
+    st = os.lstat(path)
+    if stat.S_ISLNK(st.st_mode) or _is_symlink_or_junction(path):
+        _remove_reparse_entry(path)
     elif stat.S_ISDIR(st.st_mode):
         shutil.rmtree(path, onerror=_force_remove_readonly)
     else:
@@ -388,7 +403,7 @@ def overlay_tree_lstat_safe(
                         raise HygieneError(
                             f"destination symlink escape blocked during overlay: '{rel}'"
                         )
-                    os.unlink(d_item)
+                    _remove_reparse_entry(d_item)
 
             if stat.S_ISDIR(s_st.st_mode):
                 if os.path.lexists(d_item):
@@ -402,7 +417,9 @@ def overlay_tree_lstat_safe(
             else:
                 if os.path.lexists(d_item):
                     d_st = os.lstat(d_item)
-                    if stat.S_ISDIR(d_st.st_mode) and not stat.S_ISLNK(d_st.st_mode):
+                    if stat.S_ISDIR(d_st.st_mode) and not (
+                        stat.S_ISLNK(d_st.st_mode) or _is_symlink_or_junction(d_item)
+                    ):
                         shutil.rmtree(d_item, onerror=_force_remove_readonly)
                     else:
                         _remove_entry_nofollow(d_item)

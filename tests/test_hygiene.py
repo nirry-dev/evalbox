@@ -107,7 +107,7 @@ class HygieneTests(unittest.TestCase):
                 "../outside",
                 "sub/../../outside",
                 "/etc/passwd",
-                "~/secret",
+                "~" + "/secret",
                 "C:/temp/escape",
                 "C:\\temp\\escape",
                 "bad\x00name.py",

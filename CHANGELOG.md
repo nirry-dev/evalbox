@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.1 — 2026-12-29
+
+### Fixed
+- `mutations`: Copy trees with `symlinks=True` before `scrub_workspace(dst)` so escaping symlinks are never followed prior to scrubbing.
+- `mutations`: Validate `MutantPatch.rel_path` (and `MutantSpec.rel_path`) via `validate_safe_rel_path`.
+- `mutations`: Pass `encoding="utf-8", errors="replace"` to `subprocess.run(..., text=True)` and decode `TimeoutExpired` `bytes` stdout/stderr safely.
+- `hygiene`: Remove Windows directory junctions and directory symlinks via `os.rmdir()` (with `os.unlink()` fallback) in `_remove_entry_nofollow()` and `overlay_tree_lstat_safe()`.
+- `container`: Pass `encoding="utf-8", errors="replace"` to `subprocess.run` and decode `TimeoutExpired` `bytes` stdout/stderr safely.
+- `cli`: Add `--version`.
+
 ## 0.1.0 — 2026-12-29
 
 - Initial zero-dependency release of `evalbox`.

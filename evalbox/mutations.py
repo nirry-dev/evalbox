@@ -22,7 +22,7 @@ import subprocess
 import tempfile
 from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple, Union
 
-from .hygiene import overlay_tree_lstat_safe, scrub_workspace
+from .hygiene import overlay_tree_lstat_safe, scrub_workspace, validate_safe_rel_path
 
 __all__ = [
     "DEFAULT_MIN_KILL_RATE",
@@ -444,6 +444,14 @@ def collect_stratified_mutants(
     return selected
 
 
+def _decode_output(val: Union[str, bytes, None]) -> str:
+    if val is None:
+        return ""
+    if isinstance(val, bytes):
+        return val.decode("utf-8", errors="replace")
+    return val
+
+
 def _make_subprocess_grader(hidden_cmd: Union[str, Sequence[str]]) -> GraderFn:
     def _run(work_dir: pathlib.Path, timeout_seconds: float) -> Tuple[int, bool, str]:
         env = dict(os.environ)
@@ -465,13 +473,15 @@ def _make_subprocess_grader(hidden_cmd: Union[str, Sequence[str]]) -> GraderFn:
                 shell=use_shell,
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=timeout_seconds,
                 check=False,
             )
             return proc.returncode, False, (proc.stdout or "") + (proc.stderr or "")
         except subprocess.TimeoutExpired as exc:
-            out = exc.stdout if isinstance(exc.stdout, str) else ""
-            err = exc.stderr if isinstance(exc.stderr, str) else ""
+            out = _decode_output(exc.stdout)
+            err = _decode_output(exc.stderr)
             return 124, True, out + err
 
     return _run
@@ -479,8 +489,9 @@ def _make_subprocess_grader(hidden_cmd: Union[str, Sequence[str]]) -> GraderFn:
 
 def _resolve_mutant_source(reference_dir: pathlib.Path, item: Union[MutantSpec, MutantPatch]) -> MutantSpec:
     if isinstance(item, MutantSpec):
+        validate_safe_rel_path(reference_dir, item.rel_path)
         return item
-    src_path = reference_dir / item.rel_path
+    src_path = validate_safe_rel_path(reference_dir, item.rel_path)
     if not src_path.is_file():
         raise FileNotFoundError(f"mutant target file missing in reference_dir: '{item.rel_path}'")
     orig = src_path.read_text(encoding="utf-8")
@@ -509,15 +520,15 @@ def _prepare_work_dir(
     mutant: Optional[MutantSpec] = None,
 ) -> None:
     if public_seed_dir is not None:
-        shutil.copytree(public_seed_dir, dst, symlinks=False)
+        shutil.copytree(public_seed_dir, dst, symlinks=True)
         overlay_tree_lstat_safe(reference_dir, dst)
     else:
-        shutil.copytree(reference_dir, dst, symlinks=False)
+        shutil.copytree(reference_dir, dst, symlinks=True)
 
     scrub_workspace(dst)
 
     if mutant is not None:
-        target = dst / mutant.rel_path
+        target = validate_safe_rel_path(dst, mutant.rel_path)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(mutant.mutated_source, encoding="utf-8")
 
@@ -574,7 +585,7 @@ def audit_mutations(
         # 1. Optional anti-triviality check: unedited public seed must FAIL hidden grader.
         if public_seed_dir is not None:
             seed_work = tmp_p / "seed"
-            shutil.copytree(public_seed_dir, seed_work, symlinks=False)
+            shutil.copytree(public_seed_dir, seed_work, symlinks=True)
             scrub_workspace(seed_work)
             if hidden_dir is not None:
                 overlay_tree_lstat_safe(hidden_dir, seed_work)

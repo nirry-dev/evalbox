@@ -283,6 +283,8 @@ def detect_engine(engine: str = "docker", *, timeout_seconds: float = 3.0) -> En
             [exe, "info", "--format", "{{json .}}"],
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=timeout_seconds,
             check=False,
         )
@@ -348,19 +350,29 @@ def detect_engine(engine: str = "docker", *, timeout_seconds: float = 3.0) -> En
     )
 
 
+def _decode_output(val: Any) -> str:
+    if val is None:
+        return ""
+    if isinstance(val, bytes):
+        return val.decode("utf-8", errors="replace")
+    return str(val)
+
+
 def _default_subprocess_runner(argv: List[str], timeout_seconds: int) -> Tuple[int, bool, str, str]:
     try:
         proc = subprocess.run(
             argv,
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=timeout_seconds,
             check=False,
         )
         return proc.returncode, False, proc.stdout or "", proc.stderr or ""
     except subprocess.TimeoutExpired as exc:
-        out = exc.stdout if isinstance(exc.stdout, str) else ""
-        err = exc.stderr if isinstance(exc.stderr, str) else ""
+        out = _decode_output(exc.stdout)
+        err = _decode_output(exc.stderr)
         return 124, True, out, err
     except OSError as exc:
         return -1, False, "", str(exc)

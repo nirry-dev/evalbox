@@ -8,6 +8,7 @@ import pathlib
 import sys
 from typing import Optional, Sequence
 
+from . import __version__
 from .container import ContainerConfig, DigestPinError, run_container_grade
 from .hygiene import HygieneError, scrub_workspace
 from .mutations import DEFAULT_MIN_KILL_RATE, audit_mutations
@@ -22,6 +23,7 @@ def _build_parser() -> argparse.ArgumentParser:
         prog="evalbox",
         description="Rootless cross-OS container grader and hidden-test mutation-kill auditor.",
     )
+    parser.add_argument("--version", action="version", version=f"evalbox {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_scrub = sub.add_parser("scrub", help="Scrub unsafe hooks, .git, __pycache__, and declared pre-overlay paths.")

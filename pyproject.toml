@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "evalbox"
+name = "nirrylabs-evalbox"
 version = "0.1.0"
 description = "Rootless cross-OS Linux container grader and hidden-test mutation-kill auditor. Pure standard library."
 readme = "README.md"
